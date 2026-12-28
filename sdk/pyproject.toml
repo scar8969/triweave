@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "triweave-sdk"
+version = "0.2.2"
+description = "Assembler, golden model, chip simulator, host API and protocol drivers for the Triweave protocol-emulator ASIC"
+authors = [{ name = "Priyanshu Rout", email = "pr.scar89@gmail.com" }]
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+hardware = ["pyserial"]
+test = ["pytest"]
+
+[project.scripts]
+triweave = "triweave.cli:main"
+
+[tool.setuptools]
+packages = ["triweave", "triweave.protocols"]
+
+[tool.setuptools.package-data]
+triweave = ["programs/*/*.twv", "programs/README.md"]

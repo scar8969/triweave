@@ -1,0 +1,18 @@
+name: formal
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ github.token }}     # without it GitHub's download limit fails the job now and then
+      - name: Run proofs
+        working-directory: formal
+        run: |
+          for p in fifo fifo_eq crc_unit linecoder linedec lineloop; do sby -f $p.sby; done

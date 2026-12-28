@@ -1,0 +1,72 @@
+name: gds
+
+on:
+  push:
+    # A harden takes ~4 hours: skip it for changes that cannot affect the GDS or gate-level test.
+    paths-ignore: ["docs/**", "fpga/**", "host/**", "flow/**", "atlas/**", "formal/**", "linux/**", "hunt/**", "blind/**", "sdk/**", "check_all.sh", "**.md", ".github/workflows/pages.yaml", ".github/workflows/atlas.yaml", ".github/workflows/formal.yaml", ".github/workflows/linux.yaml", ".github/workflows/hunt.yaml", ".github/workflows/blind.yaml"]
+  workflow_dispatch:
+
+jobs:
+  gds:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build GDS
+        uses: TinyTapeout/tt-gds-action@ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l # or ihp-sg13g2
+
+  precheck:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
+
+  gl_test:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: GL test
+        uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
+
+  # The netlist of the layout does the same as src/, for all states and inputs (formal/netlist/README.md)
+  netlist_proof:
+    needs: gds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tt_submission
+          path: /tmp/submission
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - name: Prove it, then check that changed netlists are refused
+        run: |
+          python3 formal/netlist/prove.py $(find /tmp/submission -name tt_um_triweave_scar8969.v -not -path "*/src/*") --sabotage 20 | tee proof.txt
+          cat proof.txt >> $GITHUB_STEP_SUMMARY
+          grep -q "^PROVEN" proof.txt && grep -q "^20 of 20" proof.txt
+
+  viewer:
+    needs: gds
+    runs-on: ubuntu-26.04
+    # The 3D layout viewer deploys to GitHub Pages, which must be enabled first
+    # (Settings -> Pages -> Source: GitHub Actions). To turn it on, also add the repository
+    # variable ENABLE_VIEWER = true (Settings -> Secrets and variables -> Actions -> Variables).
+    # Until then the job is skipped instead of failing.
+    if: vars.ENABLE_VIEWER == 'true'
+    continue-on-error: true
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify the deployment originates from an appropriate source
+    steps:
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a
